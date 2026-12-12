@@ -1,0 +1,54 @@
+name: build firmware and publish flasher
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile firmware for ESP32-C6
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32c6
+          path: firmware
+
+      - name: Merge into one flashable image
+        run: |
+          pip install --quiet esptool==4.8.1
+          mkdir -p web/firmware
+          cd firmware/build
+          python -m esptool --chip esp32c6 merge_bin -o ../../web/firmware/ghost-wall.bin @flash_args
+          cd ../..
+          sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" web/manifest.json
+          sed -i "s/BUILD_ID/${GITHUB_SHA::7}/" web/index.html
+          ls -l web/firmware
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
