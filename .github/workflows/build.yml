@@ -27,14 +27,23 @@ jobs:
           target: esp32c6
           path: firmware
 
-      - name: Merge into one flashable image
+      - name: Compile camera teacher for ESP32-S3
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware-cam
+
+      - name: Merge into flashable images
         run: |
           pip install --quiet esptool==4.8.1
           mkdir -p web/firmware
           cd firmware/build
           python -m esptool --chip esp32c6 merge_bin -o ../../web/firmware/ghost-wall.bin @flash_args
+          cd ../../firmware-cam/build
+          python -m esptool --chip esp32s3 merge_bin -o ../../web/firmware/ghost-cam.bin @flash_args
           cd ../..
-          sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" web/manifest.json
+          sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" web/manifest.json web/manifest-cam.json
           sed -i "s/BUILD_ID/${GITHUB_SHA::7}/" web/index.html
           ls -l web/firmware
 

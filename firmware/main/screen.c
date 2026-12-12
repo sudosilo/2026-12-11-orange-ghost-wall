@@ -159,6 +159,7 @@ static int text(int x, int y, const char *s, int sc, uint16_t c)
 static void text_center(int y, const char *s, int sc, uint16_t c)
 {
     int w = (int)strlen(s) * 6 * sc - sc;
+    if (w > W - 8 && sc > 1) { sc = 1; y += 4; w = (int)strlen(s) * 6 - 1; }
     text((W - w) / 2, y, s, sc, c);
 }
 
@@ -232,12 +233,17 @@ static void draw_frame(int64_t now)
     float pps_sum = 0;
     float pair[GW_MAX_NODES][GW_MAX_NODES];
     bool stale[GW_MAX_NODES];
+    bool iscam[GW_MAX_NODES];
+    bool camlive = sense_cam_live();
+    float cam = 0;
 
     sense_lock();
     cal = g_gw.calibrating;
+    cam = g_gw.cam_motion;
     for (int a = 0; a < n; a++) {
         int i = order[a];
         stale[a] = (i != 0) && (now - g_gw.nodes[i].last_seen_us > 5 * 1000000LL);
+        iscam[a] = g_gw.nodes[i].is_cam;
         if (i != 0) pps_sum += g_gw.nodes[i].pps;
         for (int b = 0; b < n; b++) {
             int j = order[b];
@@ -273,6 +279,7 @@ static void draw_frame(int64_t now)
             crackle(nx[a], ny[a], nx[b], ny[b], pair[a][b]);
     for (int a = 0; a < n; a++) {
         rgb_t col = (a == selfp) ? C_PURP : (stale[a] ? C_FAINT : C_INK);
+        if (iscam[a]) ring(nx[a], ny[a], 13, c565(heat(camlive ? 0.3f + cam : 0)));
         dot(nx[a], ny[a], 9, bg);
         dot(nx[a], ny[a], 8, c565(col));
         char l[2] = {(char)('A' + a), 0};
@@ -318,9 +325,16 @@ static void draw_frame(int64_t now)
     else if (n < 2) st = "LOOKING FOR NODES";
     else if (wall < 0.12f) st = "QUIET";
     else if (wall < 0.5f) st = "MOTION";
+    else if (camlive && cam < 0.03f) st = "NOT A PERSON";
     else st = "GHOST!";
     fill_rect(0, H - 22, W, 22, c565(cal ? C_FAINT : (wall >= 0.5f ? C_HOT : C_BG)));
     text_center(H - 18, st, 2, (wall >= 0.5f && !cal) ? bg : ink);
+    if (camlive) {
+        // the camera teacher's own opinion, as a small bar on the right
+        text(W - 8 - 23, 300 - 16, "CAM", 1, c565(mix(C_INK, C_BG, 0.5f)));
+        fill_rect(W - 8 - 23, 300 - 6, 23, 3, c565(C_FAINT));
+        fill_rect(W - 8 - 23, 300 - 6, (int)(23 * cam), 3, c565(heat(0.3f + cam)));
+    }
     snprintf(buf, sizeof(buf), "%d PKT/S", (int)pps_sum);
     text(8, 300 - 16, buf, 1, c565(mix(C_INK, C_BG, 0.5f)));
 }

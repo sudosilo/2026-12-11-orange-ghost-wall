@@ -49,6 +49,16 @@
   </div>
 
   <div class="card">
+    <h2 style="margin-top:0">Flash the camera teacher</h2>
+    <p>This one is for the ESP32-S3-CAM with the clip-on OV3660 camera. It wipes whatever was on the board before and turns it into a Ghost Wall node with eyes. Point the camera across the room the boards are watching.</p>
+    <esp-web-install-button manifest="manifest-cam.json">
+      <button slot="activate" class="go">Install camera teacher</button>
+      <span slot="unsupported"><p class="note">Open this page in Chrome or Edge to flash.</p></span>
+    </esp-web-install-button>
+    <p class="note">If the board is not found, hold BOOT, tap RST, release BOOT, then try again. Use the USB port marked for the chip, not the one marked for the serial adapter, if the first one is not seen.</p>
+  </div>
+
+  <div class="card">
     <h2 style="margin-top:0">Live monitor</h2>
     <p>Plug any one flashed board into this device and press Connect. You will see the same picture the whole wall sees: every board, every radio path between them, and which paths are being disturbed right now.</p>
     <button class="go alt" id="connect">Connect to a board</button>
@@ -73,11 +83,12 @@
   <p>Ceiling fans, pets, curtains in an air vent and robot vacuums will all show up, because to Wi-Fi they are just as real as people. Accuracy is about room level, a meter or two, not a dot on a map. Metal shelving and fridges block paths and make the zones behind them blind.</p>
 
   <h2>How the code is laid out</h2>
-  <p>The firmware lives in the <code>firmware</code> folder and is plain ESP-IDF 5.3. <code>sense.c</code> runs the radio: ESP-NOW broadcasts sent as OFDM so the receivers get full CSI, a CSI callback that turns each packet into a motion score per path, the continuous calibration, and score sharing so every board knows all fifteen paths. <code>screen.c</code> draws the scene on the ST7789 panel. Every push to the repository rebuilds the firmware in GitHub Actions and republishes this page with the fresh image, so the Install button always flashes the newest build.</p>
-  <p>Over USB each board prints one JSON line twice a second, which is what the live monitor above reads. It looks like <code>{"gw":1,"self":0,"cal":0,"nodes":["a1b2","c3d4"],"links":[[0,1,0.42]]}</code>, where each link is two node positions and a score from 0 for calm to 1 for full ghost.</p>
+  <p>The firmware lives in the <code>firmware</code> folder and is plain ESP-IDF 5.3. <code>sense.c</code> runs the radio: ESP-NOW broadcasts sent as OFDM so the receivers get full CSI, a CSI callback that turns each packet into a motion score per path, the continuous calibration, and score sharing so every board knows all fifteen paths. <code>screen.c</code> draws the scene on the ST7789 panel. The camera teacher lives in <code>firmware-cam</code> and reuses the same <code>sense.c</code>, so both boards always speak the same radio language. Every push to the repository rebuilds the firmware in GitHub Actions and republishes this page with the fresh image, so the Install button always flashes the newest build.</p>
+  <p>Over USB each board prints one JSON line twice a second, which is what the live monitor above reads. It looks like <code>{"gw":1,"self":0,"cal":0,"nodes":["a1b2","c3d4"],"cam":0.10,"camlive":1,"links":[[0,1,0.42]]}</code>, where each link is two node positions and a score from 0 for calm to 1 for full ghost.</p>
 
-  <h2>Adding a camera later</h2>
-  <p>A single camera can act as a teacher. While it watches, it labels where people really are, and the Wi-Fi scores learn to match. After training the camera can go, and the boards keep the skill, working in the dark and through walls where a camera cannot.</p>
+  <h2>The camera teacher</h2>
+  <p>One ESP32-S3-CAM can join the wall. It is a full radio node like the others, so it adds its own paths, and it also watches the room with its camera. It shrinks every frame to a tiny gray picture, compares it to a background it learns slowly, and tells the wall how much of the picture is moving and where across it.</p>
+  <p>The useful part is what it does for the screens. When the camera has seen nothing move for five seconds, it vouches that the room is empty, and every Wi-Fi path quickly learns that its current wobble means nobody is there. That makes calibration happen by itself instead of needing you to leave the room. When the Wi-Fi paths go wild but the camera sees nothing, the screens say NOT A PERSON, which is your ceiling fan, your cat behind the couch, or something outside the camera's view. On the screens the camera board's dot gets an extra ring, and a small CAM bar shows its opinion. Unplug it and the wall keeps working on Wi-Fi alone.</p>
 
   <footer>Official export of Pajamastan</footer>
 </main>
@@ -99,6 +110,7 @@ function draw() {
   const W = cv.width, H = cv.height;
   ctx.fillStyle = '#dcdee2'; ctx.fillRect(0, 0, W, H);
   if (!snap) { requestAnimationFrame(draw); return; }
+  if (snap.camlive) { ctx.fillStyle = '#6b7079'; ctx.font = '18px system-ui'; ctx.textAlign = 'left'; ctx.fillText('CAM ' + Math.round(snap.cam * 100) + '%', 16, 28); }
   const n = snap.nodes.length, cx = W / 2, cy = H * 0.42, R = W * 0.3;
   const pos = snap.nodes.map((_, i) => {
     const t = -Math.PI / 2 + i * 2 * Math.PI / Math.max(n, 1);
@@ -126,7 +138,7 @@ function draw() {
   hist.push(wall); hist.shift();
   const mid = H * 0.86, bw = W / hist.length;
   hist.forEach((v, k) => { const h = v * 70; ctx.fillStyle = heat(v); ctx.fillRect(k * bw, mid - h, bw - 1, h * 2 + 1); });
-  stateEl.textContent = snap.cal ? 'CALIBRATING' : n < 2 ? 'LOOKING FOR NODES' : wall < 0.12 ? 'QUIET' : wall < 0.5 ? 'MOTION' : 'GHOST!';
+  stateEl.textContent = snap.cal ? 'CALIBRATING' : n < 2 ? 'LOOKING FOR NODES' : wall < 0.12 ? 'QUIET' : wall < 0.5 ? 'MOTION' : (snap.camlive && snap.cam < 0.03) ? 'NOT A PERSON' : 'GHOST!';
   stateEl.style.color = wall >= 0.5 && !snap.cal ? '#e02d8a' : '#2c2f36';
   setTimeout(() => requestAnimationFrame(draw), 60);
 }

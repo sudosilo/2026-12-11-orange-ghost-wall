@@ -159,6 +159,10 @@ static void csi_cb(void *ctx, wifi_csi_info_t *info)
     sense_lock();
     int idx = find_node_locked(info->mac);
     bool cal = g_gw.calibrating;
+    // the camera teacher: when it vouches the room is empty, every path learns
+    // that this exact wobble means "nobody here", fast
+    bool taught_empty = g_gw.cam_empty && g_gw.cam_seen_us &&
+                        esp_timer_get_time() - g_gw.cam_seen_us < 3 * 1000000LL;
     sense_unlock();
     if (idx <= 0) return;   // only listen to fellow Ghost Wall boards
 
@@ -193,7 +197,7 @@ static void csi_cb(void *ctx, wifi_csi_info_t *info)
         L->base += 0.05f * (L->raw - L->base);
     } else {
         // continuous calibration: drift quickly toward calm, very slowly while busy
-        float ab = (L->score < 0.15f) ? 0.004f : 0.0003f;
+        float ab = taught_empty ? 0.03f : (L->score < 0.15f) ? 0.004f : 0.0003f;
         L->base += ab * (L->raw - L->base);
     }
     float excess = L->raw - L->base * 1.25f;
@@ -212,8 +216,42 @@ static void csi_cb(void *ctx, wifi_csi_info_t *info)
 
 // ---------- ESP-NOW: boards finding each other and sharing scores ----------
 
+bool sense_cam_live(void)
+{
+    return g_gw.cam_seen_us && esp_timer_get_time() - g_gw.cam_seen_us < 3 * 1000000LL;
+}
+
+void sense_cam_send(float motion, float x, bool empty)
+{
+    gw_cam_pkt_t c = {
+        .magic = GW_CAM_MAGIC, .version = GW_VERSION,
+        .motion = (uint8_t)(motion * 255.0f + 0.5f),
+        .x = (uint8_t)(x * 255.0f + 0.5f),
+        .empty = empty ? 1 : 0,
+    };
+    sense_lock();
+    g_gw.nodes[0].is_cam = true;
+    g_gw.cam_seen_us = esp_timer_get_time();
+    g_gw.cam_motion = motion; g_gw.cam_x = x; g_gw.cam_empty = empty;
+    sense_unlock();
+    esp_now_send(BCAST, (const uint8_t *)&c, sizeof(c));
+}
+
 static void now_recv_cb(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
+    if (len >= (int)sizeof(gw_cam_pkt_t) && ((const gw_cam_pkt_t *)data)->magic == GW_CAM_MAGIC) {
+        const gw_cam_pkt_t *c = (const gw_cam_pkt_t *)data;
+        if (c->version != GW_VERSION) return;
+        sense_lock();
+        int i = add_node_locked(info->src_addr);
+        if (i > 0) g_gw.nodes[i].is_cam = true;
+        g_gw.cam_seen_us = esp_timer_get_time();
+        g_gw.cam_motion = c->motion / 255.0f;
+        g_gw.cam_x = c->x / 255.0f;
+        g_gw.cam_empty = c->empty != 0;
+        sense_unlock();
+        return;
+    }
     if (len < 8) return;
     const gw_pkt_t *p = (const gw_pkt_t *)data;
     if (p->magic != GW_MAGIC || p->version != GW_VERSION) return;
@@ -297,7 +335,8 @@ static void tx_task(void *arg)
                 const uint8_t *m = g_gw.nodes[order[a]].mac;
                 o += snprintf(line + o, sizeof(line) - o, "%s\"%02x%02x\"", a ? "," : "", m[4], m[5]);
             }
-            o += snprintf(line + o, sizeof(line) - o, "],\"links\":[");
+            o += snprintf(line + o, sizeof(line) - o, "],\"cam\":%.2f,\"camlive\":%d,\"links\":[",
+                          g_gw.cam_motion, sense_cam_live() ? 1 : 0);
             bool first = true;
             for (int a = 0; a < n; a++)
                 for (int b = a + 1; b < n && o < (int)sizeof(line) - 24; b++) {
