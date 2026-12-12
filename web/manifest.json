@@ -6,6 +6,10 @@
     {
       "chipFamily": "ESP32-C6",
       "parts": [{ "path": "firmware/ghost-wall.bin", "offset": 0 }]
+    },
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [{ "path": "firmware/ghost-cam.bin", "offset": 0 }]
     }
   ]
 }

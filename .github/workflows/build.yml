@@ -43,7 +43,7 @@ jobs:
           cd ../../firmware-cam/build
           python -m esptool --chip esp32s3 merge_bin -o ../../web/firmware/ghost-cam.bin @flash_args
           cd ../..
-          sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" web/manifest.json web/manifest-cam.json
+          sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" web/manifest*.json
           sed -i "s/BUILD_ID/${GITHUB_SHA::7}/" web/index.html
           ls -l web/firmware
 

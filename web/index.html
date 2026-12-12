@@ -19,81 +19,93 @@
   h2 { font-size: 19px; margin: 28px 0 6px; }
   .tag { color: var(--soft); margin: 0 0 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .card h2 { margin-top: 0; }
   p { margin: 8px 0; }
   .note { color: var(--soft); font-size: 14px; }
   button.go, esp-web-install-button button {
     background: var(--purple); color: #fff; border: 0; border-radius: 10px;
     padding: 12px 18px; font-size: 16px; font-weight: 600; cursor: pointer; }
   button.go.alt { background: var(--ink); }
+  .pick { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .pick label { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+  .pick input { accent-color: var(--purple); margin-right: 6px; }
+  .pick label:has(input:checked) { border-color: var(--purple); background: #f3ecfa; }
   canvas { width: 100%; max-width: 420px; aspect-ratio: 1; display: block; margin: 12px auto 0;
     background: #dcdee2; border-radius: 12px; }
   #state { text-align: center; font-weight: 700; letter-spacing: 2px; margin-top: 8px; }
-  code { background: #f3f0f7; padding: 1px 5px; border-radius: 5px; font-size: 14px; }
+  code { background: #f3f0f7; padding: 1px 5px; border-radius: 5px; font-size: 14px; word-break: break-word; }
   footer { text-align: center; color: var(--soft); font-size: 13px; margin-top: 36px; }
 </style>
 </head>
 <body>
 <main>
   <h1>GHOST <span>WALL</span></h1>
-  <p class="tag">Six tiny ESP32-C6 screens that feel movement in a room through Wi-Fi. No cameras.</p>
+  <p class="tag">Little ESP32 screens that feel people moving through a room using nothing but Wi-Fi. No cameras required, though one can join in.</p>
+
+  <h2>What this tool does</h2>
+  <p>Ghost Wall turns a handful of cheap ESP32 boards into a motion sensing net. You scatter the boards around a room, they talk to each other over Wi-Fi, and when someone walks between any two of them, the radio path between those two boards gets disturbed. Every board with a screen shows the whole net at once: calm paths are faint gray lines, disturbed paths crackle purple and pink, static creeps across the screen, and a waveform at the bottom draws the room's movement over time. Nobody moving, nothing happening. Somebody moving, the wall lights up. Nobody there and it lights up anyway, you have a ghost.</p>
+
+  <h2>How it works</h2>
+  <p>Each board sends about twenty tiny packets a second on Wi-Fi channel 1. Every other board catches them and reads their Channel State Information, a detailed fingerprint of how the signal bent, bounced and faded across the room on dozens of separate frequencies. A still room gives a steady fingerprint. A body moving through the path makes it wobble. Each board scores the wobble on every path it hears, compares it against a baseline it keeps learning, and shares its scores with the rest, so every screen knows every path in the room. More boards means more crossing paths and a better idea of where in the room the movement is. Six boards give fifteen paths. Ten give forty five.</p>
+
+  <h2>What you need</h2>
+  <p>At least two Waveshare ESP32-C6 boards with the 1.47 inch screen; six is a good room, and the firmware handles up to twenty four boards in one wall. A USB-C cable and USB power for each board, phone chargers work fine. A phone or computer running Chrome or Edge to flash them; on Android that means Chrome 148 or newer, since Firefox cannot talk to USB. Optionally, one ESP32-S3-CAM board with an OV3660 or OV2640 clip-on camera to act as the camera teacher. No Wi-Fi router, internet connection, server or app is needed; the boards only talk to each other.</p>
 
   <div class="card">
-    <h2 style="margin-top:0">Flash a board</h2>
-    <p>Plug a Waveshare ESP32-C6 1.47 inch board into USB, press the button below, pick the board from the list, and let it install. Repeat for every board. Every board gets the same firmware; they sort out who is who on their own.</p>
-    <esp-web-install-button manifest="manifest.json">
+    <h2>Flash a board</h2>
+    <p>Plug a board into USB and press Install. The page reads the chip and picks the right firmware by itself: an ESP32-C6 becomes a screen node, an ESP32-S3 becomes the camera teacher. Every screen board gets identical firmware; they work out who is who on their own, so there is nothing to set per board.</p>
+    <div class="pick" id="pick">
+      <label><input type="radio" name="fw" value="manifest.json" checked>Auto detect</label>
+      <label><input type="radio" name="fw" value="manifest-screen.json">Screen node (ESP32-C6)</label>
+      <label><input type="radio" name="fw" value="manifest-cam.json">Camera teacher (ESP32-S3)</label>
+    </div>
+    <esp-web-install-button id="installer" manifest="manifest.json">
       <button slot="activate" class="go">Install Ghost Wall</button>
       <span slot="unsupported"><p class="note">This browser cannot talk to USB serial. Open this page in Chrome (desktop, or Android Chrome 148 or newer) or Edge. Firefox does not support it.</p></span>
       <span slot="not-allowed"><p class="note">The page must be opened over https for flashing to work.</p></span>
     </esp-web-install-button>
-    <p class="note">If the board is not found, hold the BOOT button while plugging it in, then try again. Build BUILD_ID.</p>
+    <p class="note">Flashing erases whatever was on the board before. If the board is not found, hold BOOT, tap RESET, let go of BOOT, and try again. On the S3 camera board with two USB ports, try the other port if the first one is not seen. Build BUILD_ID.</p>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0">Flash the camera teacher</h2>
-    <p>This one is for the ESP32-S3-CAM with the clip-on OV3660 camera. It wipes whatever was on the board before and turns it into a Ghost Wall node with eyes. Point the camera across the room the boards are watching.</p>
-    <esp-web-install-button manifest="manifest-cam.json">
-      <button slot="activate" class="go">Install camera teacher</button>
-      <span slot="unsupported"><p class="note">Open this page in Chrome or Edge to flash.</p></span>
-    </esp-web-install-button>
-    <p class="note">If the board is not found, hold BOOT, tap RST, release BOOT, then try again. Use the USB port marked for the chip, not the one marked for the serial adapter, if the first one is not seen.</p>
-  </div>
-
-  <div class="card">
-    <h2 style="margin-top:0">Live monitor</h2>
-    <p>Plug any one flashed board into this device and press Connect. You will see the same picture the whole wall sees: every board, every radio path between them, and which paths are being disturbed right now.</p>
+    <h2>Live monitor</h2>
+    <p>Plug any one flashed board into this device and press Connect. You will see what the whole wall sees: every board, every path between them, and which paths are disturbed right now.</p>
     <button class="go alt" id="connect">Connect to a board</button>
     <canvas id="cv" width="600" height="600"></canvas>
     <div id="state">NOT CONNECTED</div>
   </div>
 
-  <h2>What it does</h2>
-  <p>Every board sends about twenty tiny radio packets a second on Wi-Fi channel 1. Every other board catches them and reads their Channel State Information, which is a detailed fingerprint of how the signal bent, bounced and faded on its way across the room. When the room is still, that fingerprint barely changes. When a person walks between two boards, the fingerprint on that path wobbles. Six boards make fifteen crossing paths, so the wall can tell roughly where in the room the wobble is happening.</p>
+  <h2>Setting up the room</h2>
+  <p>Spread the boards around the edges of the room at roughly chest height, so the paths between them cross the space where people walk. Corners and the middle of each wall work well. Boards sitting side by side add very little, since their paths overlap. Power them all up, then leave the room for about ten seconds while the screens show CALIBRATING. That is when they learn what an empty room looks like. Each board is given a letter, A, B, C and so on, in the same order on every screen.</p>
 
   <h2>Reading the screen</h2>
-  <p>A quiet room is a still, light gray card with a ring of lettered dots, one per board. The purple dot is the board you are looking at. Faint lines between dots are healthy, calm radio paths. When something moves, the lines it crosses start to crackle, turning purple and then hot pink as the motion gets stronger, static speckles across the screen, and the visualizer at the bottom starts drawing a waveform of the whole room. The bar at the bottom reads CALIBRATING, LOOKING FOR NODES, QUIET, MOTION or GHOST!</p>
-  <p>The screen also doubles as a health check. If a board's dot goes pale, that board has gone silent. If the packet count drops, something is wrong with the radio link. If nothing moves at all while you wave your arms, the wall is not connected the way it should be.</p>
-
-  <h2>Setting up the room</h2>
-  <p>Spread the boards around the edges of the room at roughly chest height, so the paths between them cross the space where people walk. Corners and the middle of each wall work well. Boards side by side add almost nothing, since their paths overlap. Power them all, then leave the room for about ten seconds while they show CALIBRATING. That is when they learn what an empty room looks like.</p>
+  <p>A quiet room is a still, light gray card with a ring of lettered dots, one per board. The purple dot is the board you are holding. Faint lines are calm paths. When something moves, the lines it crosses crackle, turning purple and then hot pink as the motion gets stronger, static speckles the screen, and the visualizer at the bottom draws a waveform. The bar at the bottom reads CALIBRATING, LOOKING FOR NODES, QUIET, MOTION, GHOST! or, with a camera teacher on the wall, NOT A PERSON.</p>
+  <p>The screen is also a health check. A dot going pale means that board has gone silent. The packet count in the corner drops when radio links weaken. If nothing reacts at all while you wave your arms between two boards, they are not hearing each other.</p>
 
   <h2>Calibration</h2>
-  <p>Calibration never really stops. Each path keeps a baseline of how much it normally wobbles, and that baseline slowly drifts to follow temperature, doors, furniture and the neighbors' Wi-Fi. It drifts quickly toward calm and very slowly while something is moving, so a person standing still will fade out over a minute or so, while a person walking stays lit. To force a fresh calibration, press the BOOT button on any board with the room empty.</p>
-
-  <h2>Known ghosts</h2>
-  <p>Ceiling fans, pets, curtains in an air vent and robot vacuums will all show up, because to Wi-Fi they are just as real as people. Accuracy is about room level, a meter or two, not a dot on a map. Metal shelving and fridges block paths and make the zones behind them blind.</p>
-
-  <h2>How the code is laid out</h2>
-  <p>The firmware lives in the <code>firmware</code> folder and is plain ESP-IDF 5.3. <code>sense.c</code> runs the radio: ESP-NOW broadcasts sent as OFDM so the receivers get full CSI, a CSI callback that turns each packet into a motion score per path, the continuous calibration, and score sharing so every board knows all fifteen paths. <code>screen.c</code> draws the scene on the ST7789 panel. The camera teacher lives in <code>firmware-cam</code> and reuses the same <code>sense.c</code>, so both boards always speak the same radio language. Every push to the repository rebuilds the firmware in GitHub Actions and republishes this page with the fresh image, so the Install button always flashes the newest build.</p>
-  <p>Over USB each board prints one JSON line twice a second, which is what the live monitor above reads. It looks like <code>{"gw":1,"self":0,"cal":0,"nodes":["a1b2","c3d4"],"cam":0.10,"camlive":1,"links":[[0,1,0.42]]}</code>, where each link is two node positions and a score from 0 for calm to 1 for full ghost.</p>
+  <p>Calibration never really stops. Each path keeps a baseline of how much it normally wobbles, and that baseline slowly drifts to follow temperature, doors, furniture and the neighbors' Wi-Fi. It drifts quickly toward calm and very slowly while something is moving, so a person standing perfectly still fades out over a minute or so while a person walking stays lit. To force a fresh calibration, press BOOT on any screen board with the room empty.</p>
 
   <h2>The camera teacher</h2>
-  <p>One ESP32-S3-CAM can join the wall. It is a full radio node like the others, so it adds its own paths, and it also watches the room with its camera. It shrinks every frame to a tiny gray picture, compares it to a background it learns slowly, and tells the wall how much of the picture is moving and where across it.</p>
-  <p>The useful part is what it does for the screens. When the camera has seen nothing move for five seconds, it vouches that the room is empty, and every Wi-Fi path quickly learns that its current wobble means nobody is there. That makes calibration happen by itself instead of needing you to leave the room. When the Wi-Fi paths go wild but the camera sees nothing, the screens say NOT A PERSON, which is your ceiling fan, your cat behind the couch, or something outside the camera's view. On the screens the camera board's dot gets an extra ring, and a small CAM bar shows its opinion. Unplug it and the wall keeps working on Wi-Fi alone.</p>
+  <p>One ESP32-S3-CAM can join the wall. It is a full radio node like the others, adding its own paths, and it also watches the room with its camera. It shrinks every frame to a tiny gray picture, compares it to a background it learns slowly, and reports how much of the picture is moving and where across it. Point it across the area the boards cover.</p>
+  <p>When the camera has seen nothing move for five seconds, it vouches that the room is empty, and every Wi-Fi path quickly learns that its current wobble means nobody is there. That makes calibration happen by itself. When the Wi-Fi paths go wild but the camera sees nothing, the screens say NOT A PERSON: a ceiling fan, a cat behind the couch, or something outside the camera's view. The camera board's dot gets an extra ring on every screen, and a small CAM bar shows its opinion. Unplug it and the wall keeps working on Wi-Fi alone. No pictures ever leave the board; it only sends three numbers.</p>
+
+  <h2>Bigger walls</h2>
+  <p>Any mix of screen boards and camera boards up to twenty four can share one wall. As the wall grows, each board slows its own packet rate so the whole wall stays around 160 packets a second and the channel does not get crowded. Dots shrink on the screen to fit. Boards that go silent for a minute drop off the ring on their own, and new boards join the moment they are powered on.</p>
+
+  <h2>Known ghosts</h2>
+  <p>Ceiling fans, pets, curtains in an air vent and robot vacuums all show up, because to Wi-Fi they are as real as people. Accuracy is room level, a meter or two, not a dot on a map. Metal shelving and fridges block paths and leave blind spots behind them. A busy neighbor network on channel 1 adds noise; the boards only listen to each other's packets, but heavy traffic still crowds the air.</p>
+
+  <h2>The code</h2>
+  <p>Everything is open in this repository: github.com/sudosilo/2026-12-11-orange-ghost-wall. The screen firmware lives in <code>firmware</code> and is plain ESP-IDF 5.3. <code>sense.c</code> is the radio half: ESP-NOW broadcasts sent as OFDM so receivers get full CSI, a CSI callback that turns each packet into a motion score per path, the continuous calibration, score sharing, and traffic pacing. <code>screen.c</code> draws the scene on the ST7789 panel. The camera teacher lives in <code>firmware-cam</code> and compiles the very same <code>sense.c</code>, so both kinds of board always speak the same radio language. Every push rebuilds both firmwares in GitHub Actions and republishes this page, so Install always flashes the newest build.</p>
+  <p>Over USB each board prints one JSON line twice a second, which is what the live monitor reads: <code>{"gw":1,"self":0,"cal":0,"nodes":["a1b2","c3d4","e5f6"],"cam":0.10,"camlive":1,"links":[[0,2,0.42]]}</code>. Nodes are listed in letter order by the last four characters of their radio address, and only disturbed paths are listed, each as two node positions and a score from 0 for calm to 1 for full ghost.</p>
 
   <footer>Official export of Pajamastan</footer>
 </main>
 
 <script>
+document.querySelectorAll('#pick input').forEach(r => r.onchange = () =>
+  document.getElementById('installer').setAttribute('manifest', r.value));
+
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const stateEl = document.getElementById('state');
 let snap = null, hist = new Array(120).fill(0);
@@ -102,37 +114,42 @@ function heat(s) {
   const a = [198,201,207], b = [122,47,181], c = [224,45,138];
   const m = (x, y, t) => x.map((v, i) => Math.round(v + (y[i] - v) * t));
   const t = Math.max(0, Math.min(1, s));
-  const col = t < 0.5 ? m(a, b, t * 2) : m(b, c, (t - 0.5) * 2);
-  return `rgb(${col})`;
+  return `rgb(${t < 0.5 ? m(a, b, t * 2) : m(b, c, (t - 0.5) * 2)})`;
 }
 
 function draw() {
   const W = cv.width, H = cv.height;
   ctx.fillStyle = '#dcdee2'; ctx.fillRect(0, 0, W, H);
-  if (!snap) { requestAnimationFrame(draw); return; }
+  if (!snap) { setTimeout(() => requestAnimationFrame(draw), 200); return; }
   if (snap.camlive) { ctx.fillStyle = '#6b7079'; ctx.font = '18px system-ui'; ctx.textAlign = 'left'; ctx.fillText('CAM ' + Math.round(snap.cam * 100) + '%', 16, 28); }
   const n = snap.nodes.length, cx = W / 2, cy = H * 0.42, R = W * 0.3;
   const pos = snap.nodes.map((_, i) => {
     const t = -Math.PI / 2 + i * 2 * Math.PI / Math.max(n, 1);
     return [cx + R * Math.cos(t), cy + R * Math.sin(t)];
   });
+  ctx.strokeStyle = heat(0); ctx.lineWidth = 2;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+    ctx.beginPath(); ctx.moveTo(...pos[a]); ctx.lineTo(...pos[b]); ctx.stroke();
+  }
   let wall = 0;
   for (const [a, b, s] of snap.links) {
+    if (!pos[a] || !pos[b]) continue;
     wall = Math.max(wall, s);
     const [x0, y0] = pos[a], [x1, y1] = pos[b];
-    ctx.strokeStyle = heat(s); ctx.lineWidth = s < 0.08 ? 2 : 2 + s * 8;
+    ctx.strokeStyle = heat(s); ctx.lineWidth = 2 + s * 8;
     ctx.beginPath(); ctx.moveTo(x0, y0);
     const nx = -(y1 - y0), ny = x1 - x0, L = Math.hypot(nx, ny) || 1;
     for (let k = 1; k <= 12; k++) {
-      const t = k / 12, j = k === 12 || s < 0.08 ? 0 : (Math.random() - 0.5) * 40 * s;
+      const t = k / 12, j = k === 12 ? 0 : (Math.random() - 0.5) * 40 * s;
       ctx.lineTo(x0 + (x1 - x0) * t + nx / L * j, y0 + (y1 - y0) * t + ny / L * j);
     }
     ctx.stroke();
   }
+  const r = n <= 8 ? 22 : n <= 14 ? 16 : 11;
   pos.forEach(([x, y], i) => {
     ctx.fillStyle = i === snap.self ? '#7a2fb5' : '#3a3d45';
-    ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(r)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String.fromCharCode(65 + i), x, y + 1);
   });
   hist.push(wall); hist.shift();

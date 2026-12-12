@@ -327,7 +327,7 @@ static void tx_task(void *arg)
             last_print = now;
             int order[GW_MAX_NODES], selfp = 0;
             int n = sense_sorted(order, &selfp);
-            char line[512];
+            static char line[2048];
             int o = snprintf(line, sizeof(line), "{\"gw\":%d,\"self\":%d,\"cal\":%d,\"nodes\":[",
                              GW_VERSION, selfp, g_gw.calibrating ? 1 : 0);
             sense_lock();
@@ -338,9 +338,11 @@ static void tx_task(void *arg)
             o += snprintf(line + o, sizeof(line) - o, "],\"cam\":%.2f,\"camlive\":%d,\"links\":[",
                           g_gw.cam_motion, sense_cam_live() ? 1 : 0);
             bool first = true;
+            // only paths with something on them; the monitor draws the rest as calm
             for (int a = 0; a < n; a++)
                 for (int b = a + 1; b < n && o < (int)sizeof(line) - 24; b++) {
                     float s = pair_score(order[a], order[b]);
+                    if (s < 0.04f) continue;
                     o += snprintf(line + o, sizeof(line) - o, "%s[%d,%d,%.2f]", first ? "" : ",", a, b, s);
                     first = false;
                 }
@@ -350,7 +352,10 @@ static void tx_task(void *arg)
         }
 
         // small random jitter so six boards never shout in lockstep
-        int wait = 1000 / GW_TX_HZ - 5 + (int)(esp_random() % 10);
+        int hz = GW_TX_HZ, nn = sense_node_count();
+        if (nn * hz > GW_AIR_BUDGET) hz = GW_AIR_BUDGET / nn;
+        if (hz < 5) hz = 5;
+        int wait = 1000 / hz - 5 + (int)(esp_random() % 10);
         vTaskDelay(pdMS_TO_TICKS(wait));
     }
 }

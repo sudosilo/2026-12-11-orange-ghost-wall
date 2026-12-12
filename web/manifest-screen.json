@@ -1,0 +1,8 @@
+{
+  "name": "Ghost Wall screen node",
+  "version": "dev",
+  "new_install_prompt_erase": true,
+  "builds": [
+    { "chipFamily": "ESP32-C6", "parts": [{ "path": "firmware/ghost-wall.bin", "offset": 0 }] }
+  ]
+}

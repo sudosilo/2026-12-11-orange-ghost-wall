@@ -279,11 +279,14 @@ static void draw_frame(int64_t now)
             crackle(nx[a], ny[a], nx[b], ny[b], pair[a][b]);
     for (int a = 0; a < n; a++) {
         rgb_t col = (a == selfp) ? C_PURP : (stale[a] ? C_FAINT : C_INK);
-        if (iscam[a]) ring(nx[a], ny[a], 13, c565(heat(camlive ? 0.3f + cam : 0)));
-        dot(nx[a], ny[a], 9, bg);
-        dot(nx[a], ny[a], 8, c565(col));
-        char l[2] = {(char)('A' + a), 0};
-        text(nx[a] - 2, ny[a] - 3, l, 1, bg);
+        int r = n <= 8 ? 8 : n <= 14 ? 6 : 4;   // smaller dots on big walls
+        if (iscam[a]) ring(nx[a], ny[a], r + 5, c565(heat(camlive ? 0.3f + cam : 0)));
+        dot(nx[a], ny[a], r + 1, bg);
+        dot(nx[a], ny[a], r, c565(col));
+        if (r >= 6) {
+            char l[2] = {(char)('A' + a), 0};
+            text(nx[a] - 2, ny[a] - 3, l, 1, bg);
+        }
     }
 
     // static: speckle that thickens with movement near this board

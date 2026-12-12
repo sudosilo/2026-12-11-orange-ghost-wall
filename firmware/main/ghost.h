@@ -4,9 +4,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define GW_MAX_NODES   8      // six planned, room for two spares
+#define GW_MAX_NODES   24     // any mix of screen boards and camera boards, up to 24
 #define GW_CHANNEL     1      // every board must share one channel
-#define GW_TX_HZ       20     // packets each board sends per second
+#define GW_TX_HZ       20     // packets each board sends per second on a small wall
+#define GW_AIR_BUDGET  160    // packets per second for the whole wall; big walls slow each board down to fit
 #define GW_MAGIC       0x54534847u  // "GHST"
 #define GW_VERSION     1
 #define GW_CAM_MAGIC   0x4d414347u  // "GCAM", sent by the camera teacher
